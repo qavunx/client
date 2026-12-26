@@ -1,10 +1,13 @@
 # 放进 fork 的 .github/workflows/laochan-build.yml（覆盖旧的）
-# 触发：Actions -> Build Laochan Client -> Run workflow
+# 触发：① 改这个文件并提交即自动构建（push，按钮点不动也能用）② Actions -> Build Laochan Client -> Run workflow
 # 变更：新增 "Fix audio hook" 步骤，把上游代码里那个没写完的 CoCreateInstance
 #      钩子替换成正确实现，所以默认 ref=stable 也能编出能跑的 exe
 name: Build Laochan Client
 
 on:
+  push:
+    paths:
+      - ".github/workflows/laochan-build.yml"
   workflow_dispatch:
     inputs:
       ref:
@@ -27,7 +30,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: laochan-eacnet/client
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || 'stable' }}
           submodules: recursive
           fetch-depth: 0
 
@@ -60,7 +63,7 @@ jobs:
         uses: microsoft/setup-msbuild@v3
 
       - name: Relax fatal warnings
-        if: ${{ inputs.relax_warnings }}
+        if: ${{ github.event_name == 'push' || inputs.relax_warnings }}
         shell: pwsh
         run: |
           (Get-Content premake5.lua) -replace '^\s*fatalwarnings.*$', '' | Set-Content premake5.lua -Encoding ascii
