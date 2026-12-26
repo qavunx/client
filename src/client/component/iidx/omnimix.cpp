@@ -11,8 +11,6 @@
 #include "analyze.hpp"
 #include "env.hpp"
 
-#ifndef STABLE
-
 using json = nlohmann::json;
 
 namespace iidx::omnimix
@@ -553,4 +551,3 @@ namespace iidx::omnimix
 }
 
 REGISTER_COMPONENT(iidx::omnimix::component, launcher::game::iidx)
-#endif
