@@ -1,0 +1,74 @@
+# 放进你 fork 的 .github/workflows/laochan-build.yml（覆盖旧的）
+# 触发：Actions -> Build Laochan Client -> Run workflow
+# 说明：直接 checkout 上游仓库，不依赖你 fork 里的代码新旧
+name: Build Laochan Client
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "上游分支或完整40位SHA（默认 stable=最新代码；要上游绿的那次填 c343ce4eb0e7f1171af1c677913b4ce5d8df5095）"
+        default: "stable"
+        required: true
+      relax_warnings:
+        description: "抹掉 premake 的 fatalwarnings（stable HEAD 必须开）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout upstream
+        uses: actions/checkout@v7
+        with:
+          repository: laochan-eacnet/client
+          ref: ${{ inputs.ref }}
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Report what we build
+        shell: pwsh
+        run: |
+          git log -1 --format="%H %ci %s"
+          Get-ChildItem src\client\component\iidx | Select-Object Name
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Relax fatal warnings
+        if: ${{ inputs.relax_warnings }}
+        shell: pwsh
+        run: |
+          (Get-Content premake5.lua) -replace '^\s*fatalwarnings.*$', '' | Set-Content premake5.lua -Encoding ascii
+
+      - name: Generate project files
+        run: tools\premake5 vs2022
+
+      - name: Build Release x64
+        run: msbuild build\laochan-client.sln /m /v:minimal /p:Configuration=Release /p:Platform=x64
+
+      - name: Fetch 2dx-gsm module (optional)
+        continue-on-error: true
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\download_2dxgsm.ps1
+
+      - name: Stage dist
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build\bin\x64\Release\laochan_bootstrap64.exe dist\
+          Copy-Item data\assets dist\assets -Recurse
+          if (Test-Path 2dx-gsm.dll) { Copy-Item 2dx-gsm.dll dist\ }
+          else { Write-Warning "2dx-gsm.dll missing - useGsm will be a no-op" }
+          Get-ChildItem dist | Select-Object Name,Length
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: laochan-client-win64
+          path: dist\
+          if-no-files-found: error
+          retention-days: 30
