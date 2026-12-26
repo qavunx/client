@@ -1,7 +1,8 @@
 # 放进 fork 的 .github/workflows/laochan-build.yml（覆盖旧的）
 # 触发：① 改这个文件并提交即自动构建（push，按钮点不动也能用）② Actions -> Build Laochan Client -> Run workflow
-# 变更：新增 "Fix audio hook" 步骤，把上游代码里那个没写完的 CoCreateInstance
-#      钩子替换成正确实现，所以默认 ref=stable 也能编出能跑的 exe
+# 变更：新增 "Fix audio hook" 步骤（修上游没写完的 CoCreateInstance 钩子）
+#      新增 "Add keymap component" 步骤（keyconfig_mode.cpp：把设备判定钉成 0，
+#      让键位由 KeyConfig/_cf.xml 决定，并打印 [keymap] input mode = N）
 name: Build Laochan Client
 
 on:
@@ -52,6 +53,20 @@ jobs:
           fi
           echo "--- patched sections ---"
           grep -n "wasapi_proxy_enabled\|mmdevice_enumerator_proxy\|IIDX_WASAPI_PROXY" "$TARGET"
+
+      - name: Add keymap component (input mode override)
+        shell: bash
+        env:
+          TARGET: src/client/component/iidx/keyconfig_mode.cpp
+          PATCH_B64: "I2luY2x1ZGUgPHN0ZF9pbmNsdWRlLmhwcD4KI2luY2x1ZGUgImxvYWRlci9jb21wb25lbnRfbG9hZGVyLmhwcCIKCiNpbmNsdWRlIDxjc3RkbGliPgojaW5jbHVkZSA8Y3N0cmluZz4KCiNpbmNsdWRlIDx1dGlscy9ob29rLmhwcD4KI2luY2x1ZGUgPGdhbWUvZ2FtZS5ocHA+CgovLyBibTJkeC5leGUg6YeM6YKj5Liq6K6+5aSH5Yik5a6a5bCP5Ye95pWw77yIUlZBIDB4M0NBMkMw77yJ77yaCi8vCi8vICAgaW50IGdldF9pbnB1dF9tb2RlKHZvaWQqIGJhc2VfdW51c2VkLCBpbnQqIG9iaikKLy8gICB7Ci8vICAgICAgIGludCB2ID0gb2JqID8gKm9iaiA6IDA7Ci8vICAgICAgIHN3aXRjaCAodikgeyBjYXNlIDA6IHJldHVybiAwOyBjYXNlIDE6IHJldHVybiAxOyBjYXNlIDI6IHJldHVybiAyOyBjYXNlIDM6IHJldHVybiAzOyB9Ci8vICAgICAgIHJldHVybiAwOwovLyAgIH0KLy8KLy8g6LCD55So54K577yIUlZBIDB4M0NBNzky77yJ77yaCi8vICAgICAgY2FsbCBnZXRfaW5wdXRfbW9kZShyMTI9bW9kdWxlX2Jhc2UsIHJicD1kZXZpY2Vfb2JqKQovLyAgICAgIHRlc3QgZWF4LGVheAovLyAgICAgIGplICBrZXltYXBfcGF0aCAgICAgIDsgZWF4ID09IDAgIC0+IOi1sCBLZXlDb25maWfvvIjlsLHmmK8gX2NmLnhtbCDph4zpgqMgMjYg5Liq5YC877yJCi8vICAgICAgKGVheCAhPSAwKSAgICAgICAgICAgLT4g6LWw5YaF572u5Zu65a6a5pig5bCE77yM5a6M5YWo5LiN55yLIEtleUNvbmZpZwovLwovLyDkuZ/lsLHmmK/or7TvvJrorr7lpIfooqvliKTmiJAgMS8yLzMg5pe277yMeG1sIOmHjOeahCBLZXlDb25maWcxUF8qIOivu+i/m+adpeS6huS5n+S4jeS8mueUqOOAggovLyDov5nph4zmiorov5Tlm57lgLzpkonmiJAgMO+8jOiuqemUruS9jeawuOi/nOeUsSBLZXlDb25maWcg5Yaz5a6a77yIPeiuvue9ruW3peWFty9TREsg5YaZ55qE6YKj5Lqb5YC86K+05LqG566X77yJ44CCCi8vCi8vIOmcgOimgeaBouWkjeWOn+ihjOS4uu+8muiuvueOr+Wig+WPmOmHjyBJSURYX0lOUFVUX01PREU9Me+8iOaIliAyLzPvvInvvIzmiJYgPW9yaWdpbmFsIOihqOekuuS4jeW5sumihOOAggoKbmFtZXNwYWNlIGlpZHg6OmtleWNvbmZpZ19tb2RlCnsKCXV0aWxzOjpob29rOjpkZXRvdXIgaW5wdXRfbW9kZV9ob29rOwoKCWludCBfX2Zhc3RjYWxsIGlucHV0X21vZGVfc3R1Yih2b2lkKiBfdGhpcywgaW50KiBvYmopCgl7CgkJY29uc3QgaW50IG9yaWdpbmFsID0gaW5wdXRfbW9kZV9ob29rLmludm9rZTxpbnQ+KF90aGlzLCBvYmopOwoKCQlzdGF0aWMgaW50IGxhc3RfbG9nZ2VkID0gLTE7CgkJaWYgKGxhc3RfbG9nZ2VkICE9IG9yaWdpbmFsKQoJCXsKCQkJbGFzdF9sb2dnZWQgPSBvcmlnaW5hbDsKCQkJcHJpbnRmKCJba2V5bWFwXSBpbnB1dCBtb2RlID0gJWRcbiIsIG9yaWdpbmFsKTsKCQl9CgoJCWNvbnN0IGNoYXIqIGVudiA9IHN0ZDo6Z2V0ZW52KCJJSURYX0lOUFVUX01PREUiKTsKCQlpZiAoZW52ICE9IG51bGxwdHIgJiYgKmVudiAhPSAnXDAnKQoJCXsKCQkJaWYgKHN0ZDo6c3RyY21wKGVudiwgIm9yaWdpbmFsIikgPT0gMCkKCQkJewoJCQkJcmV0dXJuIG9yaWdpbmFsOwoJCQl9CgkJCXJldHVybiBzdGQ6OmF0b2koZW52KTsKCQl9CgoJCXJldHVybiAwOwoJfQoKCWNsYXNzIGNvbXBvbmVudCBmaW5hbCA6IHB1YmxpYyBjb21wb25lbnRfaW50ZXJmYWNlCgl7CglwdWJsaWM6CgkJdm9pZCBwb3N0X2xvYWQoKSBvdmVycmlkZQoJCXsKCQkJY29uc3QgYXV0byYgZ2FtZV9tb2R1bGUgPSBnYW1lOjplbnZpcm9ubWVudDo6Z2V0X21vZHVsZSgpOwoKCQkJYXV0byogbG9jID0gZ2FtZV9tb2R1bGUubWF0Y2hfc2lnKCIzMyBDOSA0OCA4NSBEMiA3NCAwMiA4QiAwQSA4NSBDOSIpOwoJCQlpZiAobG9jID09IG51bGxwdHIpCgkJCXsKCQkJCXByaW50ZigiW2tleW1hcF0gaW5wdXQgbW9kZSBzaWduYXR1cmUgbm90IGZvdW5kLCBrZXltYXAgcGF0Y2ggc2tpcHBlZFxuIik7CgkJCQlyZXR1cm47CgkJCX0KCgkJCWlucHV0X21vZGVfaG9vay5jcmVhdGUobG9jLCBpbnB1dF9tb2RlX3N0dWIpOwoJCQlwcmludGYoIltrZXltYXBdIGlucHV0IG1vZGUgaG9va2VkIGF0ICVwXG4iLCBsb2MpOwoJCX0KCX07Cn0KClJFR0lTVEVSX0NPTVBPTkVOVChpaWR4OjprZXljb25maWdfbW9kZTo6Y29tcG9uZW50LCBsYXVuY2hlcjo6Z2FtZTo6aWlkeCkK"
+        run: |
+          set -euo pipefail
+          python -c "import base64,os,pathlib; p=pathlib.Path(os.environ['TARGET']); p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(base64.b64decode(os.environ['PATCH_B64']))"
+          if ! grep -q "REGISTER_COMPONENT(iidx::keyconfig_mode::component" "$TARGET"; then
+            echo "::error::keymap component did not land"
+            exit 1
+          fi
+          grep -n "keyconfig_mode\|input_mode_hook" "$TARGET"
 
       - name: Report what we build
         shell: pwsh
