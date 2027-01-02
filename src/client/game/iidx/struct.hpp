@@ -202,26 +202,29 @@ namespace iidx
 		uint32_t max;
 	};
 
+	// ---- laochan patch (measured on build 2026121600, music_data data_version = 0x50) ----
+	// title / genre / artist are UTF-16LE, so one music record is 0x730 bytes, not 0x630.
+	// Verified live: song_id 1000/1001/1003, SP levels 2-6-10 / 5-6-7 / 4-5-6.
 	struct music_t {
-		char title[0x80];
-		char title_ascii[0x40];
-		char genre[0x80];
-		char artist[0x80];
+		char title[0x100];		// 0x000  UTF-16LE (upstream: char[0x80]; every later field was off by 0x100)
+		char title_ascii[0x40];	// 0x100  ASCII copy of the title
+		char genre[0x80];		// 0x140  UTF-16LE
+		char artist[0x80];		// 0x1C0  UTF-16LE
 
-		char __gap1[0x20];
+		char __gap1[0xA0];		// 0x240
 
-		char level[10];
+		char level[10];		// 0x2E0  [B,N,H,A,L] of SP, then [B,N,H,A,L] of DP
 
-		char __gap2[0x2C6];
+		char __gap2[0x2C6];		// 0x2EA
 
-		uint32_t song_id;
-		
-		char __gap3[0x17C];
+		uint32_t song_id;		// 0x5B0
+
+		char __gap3[0x17C];		// 0x5B4
 	};
 
-	static_assert(offsetof(music_t, level) == 0x1E0);
-	static_assert(offsetof(music_t, song_id) == 0x4B0);
-	static_assert(sizeof(music_t) == 0x630);
+	static_assert(offsetof(music_t, level) == 0x2E0);
+	static_assert(offsetof(music_t, song_id) == 0x5B0);
+	static_assert(sizeof(music_t) == 0x730);
 
 	struct music_data_t {
 		uint32_t header;
