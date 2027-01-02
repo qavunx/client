@@ -1,7 +1,10 @@
 #include <std_include.hpp>
 #include "loader/component_loader.hpp"
 
+#include <cstdlib>
+
 #include "d3d9_proxy/interface_ex.hpp"
+#include "wasapi_proxy/mmdevice_enumerator.hpp"
 
 #include "custom_resolution.hpp"
 
@@ -151,16 +154,43 @@ namespace iidx::custom_resolution
 			return SetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 		}
 
+		// set IIDX_WASAPI_PROXY=0 to bypass the proxy at runtime (no rebuild needed)
+		bool wasapi_proxy_enabled()
+		{
+			const auto* value = std::getenv("IIDX_WASAPI_PROXY");
+			return value == nullptr || value[0] != '0';
+		}
+
 		HRESULT WINAPI co_create_instance(REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID* ppv) 
 		{
-			if (IsEqualCLSID(rclsid, __uuidof(MMDeviceEnumerator)) && IsEqualIID(riid, __uuidof(IMMDeviceEnumerator)))
+			if (ppv == nullptr)
 			{
-				IMMDeviceEnumerator* enumerator = nullptr;
+				return E_POINTER;
 			}
-			else
+
+			if (!IsEqualCLSID(rclsid, __uuidof(MMDeviceEnumerator)) || !IsEqualIID(riid, __uuidof(IMMDeviceEnumerator)))
 			{
 				return CoCreateInstance(rclsid, pUnkOuter, dwClsContext, riid, ppv);
 			}
+
+			if (!wasapi_proxy_enabled())
+			{
+				return CoCreateInstance(rclsid, pUnkOuter, dwClsContext, riid, ppv);
+			}
+
+			// Must create the real system enumerator first. The upstream version only
+			// declared a local and fell out of the function: no return, no store to *ppv,
+			// so the caller got a null pointer with "success" semantics and crashed on the
+			// first virtual call (bm2dx.exe+0x3454A6, GetDefaultAudioEndpoint, 0xC0000005).
+			IMMDeviceEnumerator* enumerator = nullptr;
+			const auto hr = CoCreateInstance(rclsid, pUnkOuter, dwClsContext, riid, reinterpret_cast<void**>(&enumerator));
+			if (FAILED(hr) || enumerator == nullptr)
+			{
+				return FAILED(hr) ? hr : E_NOINTERFACE;
+			}
+
+			*ppv = new mmdevice_enumerator_proxy(enumerator);
+			return S_OK;
 		}
 	}
 
